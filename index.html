@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUDO ROYALE</title>
+<link href="https://fonts.googleapis.com/css2?family=Righteous&family=Nunito:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red: #e63946;
+    --green: #2dc653;
+    --blue: #4361ee;
+    --yellow: #ffd60a;
+    --red-light: #ffd6d9;
+    --green-light: #c8f7d4;
+    --blue-light: #d6ddff;
+    --yellow-light: #fff5b0;
+    --red-dark: #9b1a23;
+    --green-dark: #1a7a34;
+    --blue-dark: #1a2d99;
+    --yellow-dark: #9b7d00;
+    --cell-size: 52px;
+    --bg: #1a1a2e;
+    --board-bg: #16213e;
+    --text: #eaeaea;
+    --accent: #ffd60a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    font-family: 'Nunito', sans-serif;
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 20px 10px;
+    background-image: radial-gradient(ellipse at 20% 20%, #2d2060 0%, transparent 60%),
+                      radial-gradient(ellipse at 80% 80%, #0d3b1e 0%, transparent 60%);
+  }
+  h1 {
+    font-family: 'Righteous', cursive;
+    font-size: clamp(28px, 5vw, 48px);
+    letter-spacing: 4px;
+    color: var(--accent);
+    text-shadow: 0 0 20px rgba(255,214,10,0.5), 0 4px 8px rgba(0,0,0,0.5);
+    margin-bottom: 16px;
+  }
+  #game-container {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #board-wrap {
+    position: relative;
+  }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(15, var(--cell-size));
+    grid-template-rows: repeat(15, var(--cell-size));
+    border: 3px solid rgba(255,255,255,0.15);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 0 60px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.05);
+  }
+  .cell {
+    width: var(--cell-size);
+    height: var(--cell-size);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: default;
+    transition: background 0.2s;
+  }
+  .cell.clickable { cursor: pointer; }
+  .cell.clickable:hover { filter: brightness(1.3); transform: scale(1.05); z-index: 10; }
+  .cell.highlight { animation: pulse 0.8s infinite alternate; }
+  @keyframes pulse { from { filter: brightness(1.4); } to { filter: brightness(0.8); } }
+
+  /* Home zones */
+  .home-red    { background: var(--red-light); }
+  .home-green  { background: var(--green-light); }
+  .home-blue   { background: var(--blue-light); }
+  .home-yellow { background: var(--yellow-light); }
+
+  /* Safe / path coloring */
+  .path-white { background: #f8f8f8; }
+  .path-red    { background: var(--red); }
+  .path-green  { background: var(--green); }
+  .path-blue   { background: var(--blue); }
+  .path-yellow { background: var(--yellow); }
+
+  /* Center winning cells */
+  .center-red    { background: var(--red); }
+  .center-green  { background: var(--green); }
+  .center-blue   { background: var(--blue); }
+  .center-yellow { background: var(--yellow); }
+  .center-win    { background: linear-gradient(135deg, var(--red) 0%, var(--yellow) 25%, var(--green) 50%, var(--blue) 75%, var(--red) 100%); }
+
+  .star-icon { font-size: 18px; pointer-events: none; }
+  .home-circle {
+    width: calc(var(--cell-size) * 4 - 12px);
+    height: calc(var(--cell-size) * 4 - 12px);
+    border-radius: 50%;
+    position: absolute;
+    top: 6px; left: 6px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 12px;
+  }
+
+  /* Pieces */
+  .piece {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    border: 3px solid rgba(0,0,0,0.5);
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: 900; color: rgba(0,0,0,0.6);
+    position: relative;
+    z-index: 5;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.4), inset 0 2px 3px rgba(255,255,255,0.35);
+    flex-shrink: 0;
+  }
+  .piece.red    { background: radial-gradient(circle at 35% 35%, #ff8a93, var(--red), #8b0000); }
+  .piece.green  { background: radial-gradient(circle at 35% 35%, #7eff95, var(--green), #005a14); }
+  .piece.blue   { background: radial-gradient(circle at 35% 35%, #a0aaff, var(--blue), #001060); }
+  .piece.yellow { background: radial-gradient(circle at 35% 35%, #ffef80, var(--yellow), #8b7000); }
+  .piece:hover  { transform: scale(1.25); box-shadow: 0 5px 12px rgba(0,0,0,0.5), inset 0 2px 3px rgba(255,255,255,0.45); }
+  .piece.selectable { animation: bouncePiece 0.5s infinite alternate; cursor: pointer; }
+  @keyframes bouncePiece { from { transform: scale(1); } to { transform: scale(1.2); } }
+
+  /* Home piece container */
+  .home-pieces {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    align-items: center; justify-content: center;
+    width: 100%; height: 100%;
+  }
+
+  /* Multi-piece on same cell */
+  .pieces-stack {
+    display: flex; flex-wrap: wrap; gap: 2px;
+    align-items: center; justify-content: center;
+    width: 100%; height: 100%;
+    position: absolute; top: 0; left: 0;
+    z-index: 5;
+  }
+  .pieces-stack .piece { width: 22px; height: 22px; font-size: 7px; }
+
+  /* Panel */
+  #panel {
+    width: 220px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .player-card {
+    background: rgba(255,255,255,0.05);
+    border: 2px solid rgba(255,255,255,0.1);
+    border-radius: 14px;
+    padding: 12px 14px;
+    transition: all 0.3s;
+  }
+  .player-card.active {
+    border-color: rgba(255,255,255,0.5);
+    background: rgba(255,255,255,0.12);
+    box-shadow: 0 0 20px rgba(255,255,255,0.08);
+  }
+  .player-card.won { opacity: 0.4; }
+  .player-header {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 8px;
+  }
+  .player-dot {
+    width: 16px; height: 16px; border-radius: 50%;
+    box-shadow: 0 0 8px currentColor;
+  }
+  .player-dot.red    { background: var(--red);    color: var(--red); }
+  .player-dot.green  { background: var(--green);  color: var(--green); }
+  .player-dot.blue   { background: var(--blue);   color: var(--blue); }
+  .player-dot.yellow { background: var(--yellow); color: var(--yellow); }
+  .player-name { font-weight: 900; font-size: 14px; }
+  .player-status { font-size: 11px; opacity: 0.7; }
+  .player-pieces-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .mini-piece {
+    width: 18px; height: 18px; border-radius: 50%;
+    border: 2px solid rgba(0,0,0,0.3);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 7px; font-weight: 900;
+    box-shadow: inset 0 1px 2px rgba(255,255,255,0.3);
+  }
+  .mini-piece.red    { background: var(--red); }
+  .mini-piece.green  { background: var(--green); }
+  .mini-piece.blue   { background: var(--blue); }
+  .mini-piece.yellow { background: var(--yellow); }
+  .mini-piece.home   { opacity: 0.4; }
+  .mini-piece.finish { opacity: 1; background: linear-gradient(135deg,gold,orange); }
+
+  /* Dice */
+  #dice-area {
+    text-align: center;
+    padding: 16px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 14px;
+    border: 2px solid rgba(255,255,255,0.1);
+  }
+  #dice {
+    width: 70px; height: 70px;
+    background: #fff;
+    border-radius: 12px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 36px;
+    margin: 10px auto;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.4), inset 0 2px 4px rgba(255,255,255,0.5);
+    transition: transform 0.1s;
+    user-select: none;
+    color: #222;
+  }
+  #dice:hover:not(.disabled) { transform: scale(1.08); box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+  #dice:active:not(.disabled) { transform: scale(0.95); }
+  #dice.rolling { animation: rollDice 0.4s ease; }
+  #dice.disabled { cursor: not-allowed; opacity: 0.5; }
+  @keyframes rollDice {
+    0% { transform: rotate(0deg) scale(1); }
+    25% { transform: rotate(-20deg) scale(0.9); }
+    50% { transform: rotate(20deg) scale(1.1); }
+    75% { transform: rotate(-10deg) scale(0.95); }
+    100% { transform: rotate(0deg) scale(1); }
+  }
+  #turn-info {
+    font-size: 13px; font-weight: 700;
+    text-align: center; margin-top: 6px;
+  }
+  #roll-btn {
+    background: var(--accent);
+    color: #1a1a2e;
+    border: none; border-radius: 10px;
+    padding: 10px 20px;
+    font-family: 'Nunito', sans-serif;
+    font-size: 15px; font-weight: 900;
+    cursor: pointer;
+    width: 100%;
+    transition: all 0.2s;
+    box-shadow: 0 4px 12px rgba(255,214,10,0.3);
+    margin-top: 8px;
+  }
+  #roll-btn:hover:not(:disabled) { background: #ffe140; transform: translateY(-2px); box-shadow: 0 6px 16px rgba(255,214,10,0.4); }
+  #roll-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* Log */
+  #game-log {
+    background: rgba(0,0,0,0.3);
+    border-radius: 10px;
+    padding: 10px;
+    font-size: 11px;
+    line-height: 1.7;
+    max-height: 140px;
+    overflow-y: auto;
+    border: 1px solid rgba(255,255,255,0.07);
+    color: rgba(255,255,255,0.75);
+  }
+  #game-log::-webkit-scrollbar { width: 4px; }
+  #game-log::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 2px; }
+  .log-entry { margin-bottom: 2px; }
+  .log-red    { color: #ff8a93; }
+  .log-green  { color: #7eff95; }
+  .log-blue   { color: #a0aaff; }
+  .log-yellow { color: var(--yellow); }
+
+  /* Win overlay */
+  #win-overlay {
+    display: none;
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 100;
+    align-items: center; justify-content: center;
+    flex-direction: column;
+    gap: 20px;
+  }
+  #win-overlay.show { display: flex; }
+  #win-overlay h2 {
+    font-family: 'Righteous', cursive;
+    font-size: 52px;
+    color: var(--accent);
+    text-shadow: 0 0 30px rgba(255,214,10,0.7);
+    animation: winPulse 1s infinite alternate;
+  }
+  @keyframes winPulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+  .confetti {
+    font-size: 40px;
+    animation: confettiFall 2s infinite;
+  }
+  @keyframes confettiFall {
+    0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(20px) rotate(360deg); opacity: 0.5; }
+  }
+  #restart-btn {
+    background: var(--accent); color: #1a1a2e;
+    border: none; border-radius: 12px;
+    padding: 14px 36px;
+    font-family: 'Righteous', cursive;
+    font-size: 20px; cursor: pointer;
+    box-shadow: 0 6px 20px rgba(255,214,10,0.4);
+    transition: all 0.2s;
+  }
+  #restart-btn:hover { transform: scale(1.05); }
+
+  /* Safe star on path */
+  .safe-star::after {
+    content: '⭐';
+    font-size: 14px;
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  @media (max-width: 820px) {
+    :root { --cell-size: 40px; }
+    #panel { width: 180px; }
+    .piece { width: 24px; height: 24px; }
+    .pieces-stack .piece { width: 16px; height: 16px; }
+  }
+  @media (max-width: 600px) {
+    :root { --cell-size: 32px; }
+    #game-container { flex-direction: column; align-items: center; }
+    #panel { width: 100%; max-width: 400px; flex-direction: row; flex-wrap: wrap; }
+    .player-card { flex: 1; min-width: 140px; }
+    #dice-area { flex: 1; min-width: 140px; }
+    #game-log { display: none; }
+    .piece { width: 20px; height: 20px; font-size: 7px; }
+    .pieces-stack .piece { width: 14px; height: 14px; }
+  }
+</style>
+</head>
+<body>
+<h1>🎲 LUDO ROYALE</h1>
+<div id="game-container">
+  <div id="board-wrap">
+    <div id="board"></div>
+  </div>
+  <div id="panel">
+    <div id="player-red" class="player-card">
+      <div class="player-header">
+        <div class="player-dot red"></div>
+        <div>
+          <div class="player-name" style="color:var(--red)">RED</div>
+          <div class="player-status" id="status-red">Waiting...</div>
+        </div>
+      </div>
+      <div class="player-pieces-row" id="pieces-red"></div>
+    </div>
+    <div id="player-green" class="player-card">
+      <div class="player-header">
+        <div class="player-dot green"></div>
+        <div>
+          <div class="player-name" style="color:var(--green)">GREEN</div>
+          <div class="player-status" id="status-green">Waiting...</div>
+        </div>
+      </div>
+      <div class="player-pieces-row" id="pieces-green"></div>
+    </div>
+    <div id="dice-area">
+      <div id="turn-info">Roll the dice!</div>
+      <div id="dice">🎲</div>
+      <button id="roll-btn">ROLL</button>
+    </div>
+    <div id="player-blue" class="player-card">
+      <div class="player-header">
+        <div class="player-dot blue"></div>
+        <div>
+          <div class="player-name" style="color:var(--blue)">BLUE</div>
+          <div class="player-status" id="status-blue">Waiting...</div>
+        </div>
+      </div>
+      <div class="player-pieces-row" id="pieces-blue"></div>
+    </div>
+    <div id="player-yellow" class="player-card">
+      <div class="player-header">
+        <div class="player-dot yellow"></div>
+        <div>
+          <div class="player-name" style="color:var(--yellow)">YELLOW</div>
+          <div class="player-status" id="status-yellow">Waiting...</div>
+        </div>
+      </div>
+      <div class="player-pieces-row" id="pieces-yellow"></div>
+    </div>
+    <div id="game-log"></div>
+  </div>
+</div>
+
+<div id="win-overlay">
+  <div style="font-size:60px">🎉</div>
+  <h2 id="win-text">RED WINS!</h2>
+  <div style="font-size:20px; color:rgba(255,255,255,0.7)">Congratulations!</div>
+  <button id="restart-btn">PLAY AGAIN</button>
+</div>
+
+<script>
+// ============================================================
+// LUDO GAME ENGINE
+// ============================================================
+
+const DICE_FACES = ['⚀','⚁','⚂','⚃','⚄','⚅'];
+const COLORS = ['red','green','blue','yellow'];
+
+// The 15x15 Ludo board:
+// 0 = home (colored), 1 = white path, 2 = colored start cell, 3 = colored path, 4 = center
+
+// Board cells indexed as [row][col] (0-based)
+// We define the full path for each color as an ordered array of [row,col] cells
+
+// Safe cells (stars) on the main path (0-indexed positions in main path)
+// Standard Ludo safe squares: start squares + 4 extra safe squares
+// Main path has 52 cells. Positions: 0,8,13,21,26,34,39,47 are typically safe.
+
+// We'll map the board on a 15x15 grid.
+// Zones: 
+//   Red home: rows 0-5, cols 0-5
+//   Green home: rows 0-5, cols 9-14
+//   Blue home: rows 9-14, cols 9-14
+//   Yellow home: rows 9-14, cols 0-5
+
+// Main path (52 cells):
+// Red start: (6,1)
+const MAIN_PATH = [
+  [6,1],[6,2],[6,3],[6,4],[6,5],       // 0-4: red top-left going right
+  [5,6],[4,6],[3,6],[2,6],[1,6],[0,6], // 5-10: going up
+  [0,7],                                // 11: top middle-left
+  [0,8],                                // 12: top middle-right
+  [1,8],[2,8],[3,8],[4,8],[5,8],       // 13-17: going down
+  [6,9],[6,10],[6,11],[6,12],[6,13],[6,14], // 18-23: going right
+  [7,14],                               // 24: right middle-top
+  [8,14],                               // 25: right middle-bottom
+  [8,13],[8,12],[8,11],[8,10],[8,9],   // 26-30: going left
+  [9,8],[10,8],[11,8],[12,8],[13,8],[14,8], // 31-36: going down
+  [14,7],                               // 37: bottom middle-right
+  [14,6],                               // 38: bottom middle-left
+  [13,6],[12,6],[11,6],[10,6],[9,6],   // 39-43: going up
+  [8,5],[8,4],[8,3],[8,2],[8,1],[8,0], // 44-49: going left
+  [7,0],                                // 50: left middle-bottom
+  [6,0],                                // 51: left middle-top (back to start area)
+];
+
+// Color home paths (6 cells leading to center, indexed 0-5)
+const HOME_PATHS = {
+  red:    [[7,1],[7,2],[7,3],[7,4],[7,5],[7,6]],
+  green:  [[1,7],[2,7],[3,7],[4,7],[5,7],[6,7]],
+  blue:   [[7,13],[7,12],[7,11],[7,10],[7,9],[7,8]],
+  yellow: [[13,7],[12,7],[11,7],[10,7],[9,7],[8,7]],
+};
+
+// Entry points into main path (index in MAIN_PATH) for each color
+const START_INDEX = { red: 0, green: 13, blue: 26, yellow: 39 };
+
+// Home base positions (4 cells per color) on the board
+const HOME_BASE = {
+  red:    [[1,1],[1,3],[3,1],[3,3]],
+  green:  [[1,11],[1,13],[3,11],[3,13]],
+  blue:   [[11,11],[11,13],[13,11],[13,13]],
+  yellow: [[11,1],[11,3],[13,1],[13,3]],
+};
+
+// Safe squares on main path indices
+const SAFE_INDICES = new Set([0,8,13,21,26,34,39,47]);
+
+// Center cell
+const CENTER = [7,7];
+
+// ============================================================
+// GAME STATE
+// ============================================================
+let state = {};
+
+function initGame() {
+  state = {
+    currentPlayer: 0,         // 0=red,1=green,2=blue,3=yellow
+    diceValue: null,
+    diceRolled: false,
+    movablePieces: [],
+    consecutiveSixes: 0,
+    winners: [],
+    pieces: {},
+    gameOver: false,
+  };
+  COLORS.forEach(color => {
+    state.pieces[color] = [0,1,2,3].map(i => ({
+      id: i,
+      color,
+      pos: 'home',   // 'home', 0..57 (0-51 main path rel, 52-57 home path 0-5), 'finished'
+    }));
+  });
+  buildBoard();
+  renderAll();
+  logMsg('Game started! Red goes first.', 'red');
+}
+
+// Position: 
+//   'home' = in home base
+//   number 0..51 = absolute index in MAIN_PATH
+//   number 52..57 = in home path (52=step1, 57=finished-1)
+//   'finished' = reached center
+
+function getAbsPos(piece) {
+  // Returns absolute position in MAIN_PATH (0-51) from piece's step count
+  // piece.pos is the number of steps from start (0-51 on path, 52-57 in home lane)
+  return piece.pos;
+}
+
+function getMainPathCell(absolutePos) {
+  return MAIN_PATH[absolutePos];
+}
+
+function getPieceCell(piece) {
+  if (piece.pos === 'home' || piece.pos === 'finished') return null;
+  const p = piece.pos;
+  if (p <= 51) {
+    // p is steps from that color's start — convert to absolute MAIN_PATH index
+    const absIdx = (START_INDEX[piece.color] + p) % 52;
+    return MAIN_PATH[absIdx];
+  }
+  // In home lane: 52-57 -> homePath[0..5]
+  return HOME_PATHS[piece.color][p - 52];
+}
+
+// Convert piece steps to board cell
+// Steps from start: 0 = start cell, ..., 51 = last main cell, 52-57 home lane, 57 = win
+function stepToCell(color, steps) {
+  if (steps < 0) return null;
+  const startIdx = START_INDEX[color];
+  const absMain = (startIdx + steps) % 52;
+  if (steps <= 51) return MAIN_PATH[absMain];
+  if (steps <= 57) return HOME_PATHS[color][steps - 52];
+  return CENTER;
+}
+
+// Get absolute index in MAIN_PATH from a piece's step count
+function stepsToAbsMainIndex(color, steps) {
+  if (steps < 0 || steps > 51) return -1;
+  return (START_INDEX[color] + steps) % 52;
+}
+
+// piece.pos stores "steps from start" (0 = on start cell, 51 = lap done, 52-57 home lane)
+// or 'home' or 'finished'
+
+function canMovePiece(piece, roll) {
+  if (piece.pos === 'finished') return false;
+  if (piece.pos === 'home') {
+    return roll === 6;
+  }
+  const newPos = piece.pos + roll;
+  if (newPos > 57) return false; // can't overshoot the home lane
+  return true;
+}
+
+function getMovablePieces(color, roll) {
+  return state.pieces[color].filter(p => canMovePiece(p, roll));
+}
+
+function movePiece(piece, roll) {
+  const color = piece.color;
+
+  if (piece.pos === 'home') {
+    // Place piece on start cell (step 0)
+    piece.pos = 0;
+    logMsg(`${color.toUpperCase()} piece #${piece.id+1} enters the board!`, color);
+    // Check captures at start cell
+    checkCaptures(piece);
+    renderAll();
+    return;
+  }
+
+  const newPos = piece.pos + roll;
+  if (newPos >= 57) {
+    piece.pos = 'finished';
+    logMsg(`🎉 ${color.toUpperCase()} piece #${piece.id+1} FINISHED!`, color);
+    checkWin(color);
+    return;
+  }
+
+  piece.pos = newPos;
+
+  // Check for capture only if on main path (not in home lane)
+  if (piece.pos <= 51) {
+    checkCaptures(piece);
+  }
+
+  logMsg(`${color.toUpperCase()} rolled ${roll} → piece #${piece.id+1} moved to step ${piece.pos}.`, color);
+}
+
+function checkCaptures(piece) {
+  const color = piece.color;
+  if (piece.pos === 'home' || piece.pos === 'finished' || piece.pos > 51) return;
+  const absIdx = stepsToAbsMainIndex(color, piece.pos);
+  if (SAFE_INDICES.has(absIdx)) return; // safe square, no captures
+  COLORS.forEach(other => {
+    if (other === color) return;
+    state.pieces[other].forEach(op => {
+      if (op.pos === 'home' || op.pos === 'finished') return;
+      if (op.pos > 51) return; // in home lane, always safe
+      const otherAbs = stepsToAbsMainIndex(other, op.pos);
+      if (otherAbs === absIdx) {
+        op.pos = 'home';
+        logMsg(`💥 ${color.toUpperCase()} captured ${other.toUpperCase()} piece #${op.id+1}!`, color);
+      }
+    });
+  });
+}
+
+function checkWin(color) {
+  const all = state.pieces[color].every(p => p.pos === 'finished');
+  if (all && !state.winners.includes(color)) {
+    state.winners.push(color);
+    logMsg(`🏆 ${color.toUpperCase()} WINS! (Position #${state.winners.length})`, color);
+    if (state.winners.length === 1) {
+      endGame(color);
+    }
+  }
+}
+
+function endGame(winner) {
+  state.gameOver = true;
+  const colorNames = { red:'RED', green:'GREEN', blue:'BLUE', yellow:'YELLOW' };
+  document.getElementById('win-text').textContent = colorNames[winner] + ' WINS! 🏆';
+  document.getElementById('win-text').style.color = `var(--${winner})`;
+  document.getElementById('win-overlay').classList.add('show');
+}
+
+// ============================================================
+// TURN LOGIC
+// ============================================================
+function rollDice() {
+  if (state.diceRolled || state.gameOver) return;
+  const value = Math.floor(Math.random() * 6) + 1;
+  state.diceValue = value;
+  state.diceRolled = true;
+
+  const diceEl = document.getElementById('dice');
+  diceEl.classList.add('rolling');
+  setTimeout(() => { diceEl.classList.remove('rolling'); }, 400);
+  diceEl.textContent = DICE_FACES[value - 1];
+
+  const color = COLORS[state.currentPlayer];
+  logMsg(`${color.toUpperCase()} rolled a ${value}!`, color);
+
+  if (value === 6) {
+    state.consecutiveSixes++;
+    if (state.consecutiveSixes === 3) {
+      state.consecutiveSixes = 0;
+      logMsg(`${color.toUpperCase()} rolled 3 sixes! Turn skipped.`, color);
+      state.diceRolled = false;
+      state.diceValue = null;
+      nextTurn();
+      return;
+    }
+  } else {
+    state.consecutiveSixes = 0;
+  }
+
+  const movable = getMovablePieces(color, value);
+  state.movablePieces = movable;
+
+  if (movable.length === 0) {
+    logMsg(`${color.toUpperCase()} has no valid moves.`, color);
+    state.diceRolled = false;
+    state.diceValue = null;
+    state.movablePieces = [];
+    if (value !== 6) {
+      setTimeout(() => { nextTurn(); renderAll(); }, 600);
+    } else {
+      // Got a 6 but no moves (all pieces finished?) - just next turn
+      setTimeout(() => { nextTurn(); renderAll(); }, 600);
+    }
+    renderAll();
+    return;
+  } else if (movable.length === 1) {
+    // Auto-move if only one option
+    state.movablePieces = movable;
+    renderAll();
+    setTimeout(() => {
+      doMove(movable[0]);
+    }, 500);
+    return;
+  }
+
+  renderAll();
+}
+
+function doMove(piece) {
+  movePiece(piece, state.diceValue);
+  state.movablePieces = [];
+  state.diceRolled = false;
+  const roll = state.diceValue;
+  state.diceValue = null;
+  if (!state.gameOver) {
+    if (roll === 6) {
+      logMsg(`${COLORS[state.currentPlayer].toUpperCase()} gets another turn for rolling 6!`, COLORS[state.currentPlayer]);
+    } else {
+      nextTurn();
+    }
+  }
+  renderAll();
+}
+
+function nextTurn() {
+  state.consecutiveSixes = 0;
+  do {
+    state.currentPlayer = (state.currentPlayer + 1) % 4;
+  } while (state.winners.includes(COLORS[state.currentPlayer]));
+  renderAll();
+}
+
+// ============================================================
+// BOARD RENDERING
+// ============================================================
+let boardCells = []; // 15x15 array of cell elements
+
+function buildBoard() {
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+  boardCells = [];
+
+  for (let r = 0; r < 15; r++) {
+    boardCells[r] = [];
+    for (let c = 0; c < 15; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.dataset.row = r;
+      cell.dataset.col = c;
+      applyBaseStyle(cell, r, c);
+      board.appendChild(cell);
+      boardCells[r][c] = cell;
+    }
+  }
+}
+
+function applyBaseStyle(cell, r, c) {
+  cell.className = 'cell';
+  cell.innerHTML = '';
+
+  // Home zones - the 6x6 corner squares
+  // Top-left RED zone: rows 0-5, cols 0-5
+  if (r <= 5 && c <= 5) {
+    cell.classList.add('home-red');
+    // The actual home area ring
+    if (r === 0 || r === 5 || c === 0 || c === 5) {
+      cell.style.background = 'var(--red)';
+    } else {
+      cell.style.background = '#ffe0e2';
+    }
+    return;
+  }
+  // Top-right GREEN zone: rows 0-5, cols 9-14
+  if (r <= 5 && c >= 9) {
+    cell.classList.add('home-green');
+    if (r === 0 || r === 5 || c === 9 || c === 14) {
+      cell.style.background = 'var(--green)';
+    } else {
+      cell.style.background = '#d4f7de';
+    }
+    return;
+  }
+  // Bottom-right BLUE zone: rows 9-14, cols 9-14
+  if (r >= 9 && c >= 9) {
+    cell.classList.add('home-blue');
+    if (r === 9 || r === 14 || c === 9 || c === 14) {
+      cell.style.background = 'var(--blue)';
+    } else {
+      cell.style.background = '#d8ddff';
+    }
+    return;
+  }
+  // Bottom-left YELLOW zone: rows 9-14, cols 0-5
+  if (r >= 9 && c <= 5) {
+    cell.classList.add('home-yellow');
+    if (r === 9 || r === 14 || c === 0 || c === 5) {
+      cell.style.background = 'var(--yellow)';
+    } else {
+      cell.style.background = '#fff9d0';
+    }
+    return;
+  }
+
+  // Center 3x3
+  if (r >= 6 && r <= 8 && c >= 6 && c <= 8) {
+    if (r === 7 && c === 7) {
+      cell.classList.add('center-win');
+      cell.innerHTML = '<span style="font-size:22px;filter:drop-shadow(0 0 4px rgba(255,255,255,0.5))">🏆</span>';
+    } else if (r === 6 && c === 7) { cell.classList.add('center-green'); }
+    else if (r === 7 && c === 8) { cell.classList.add('center-blue'); }
+    else if (r === 8 && c === 7) { cell.classList.add('center-yellow'); }
+    else if (r === 7 && c === 6) { cell.classList.add('center-red'); }
+    else { cell.classList.add('path-white'); cell.style.background='#e0e0e0'; }
+    return;
+  }
+
+  // Colored home lanes
+  if (r === 7 && c >= 1 && c <= 5) { cell.classList.add('path-red'); return; }
+  if (r <= 5 && r >= 1 && c === 7) { cell.classList.add('path-green'); return; }
+  if (r === 7 && c >= 9 && c <= 13) { cell.classList.add('path-blue'); return; }
+  if (r >= 9 && r <= 13 && c === 7) { cell.classList.add('path-yellow'); return; }
+
+  // Main path cells
+  const found = MAIN_PATH.findIndex(([pr,pc]) => pr === r && pc === c);
+  if (found !== -1) {
+    cell.classList.add('path-white');
+    cell.style.background = '#f0f0f0';
+    // Color-coded start cells
+    if (found === START_INDEX.red)    { cell.classList.add('path-red');    cell.style.background='var(--red)'; }
+    if (found === START_INDEX.green)  { cell.classList.add('path-green');  cell.style.background='var(--green)'; }
+    if (found === START_INDEX.blue)   { cell.classList.add('path-blue');   cell.style.background='var(--blue)'; }
+    if (found === START_INDEX.yellow) { cell.classList.add('path-yellow'); cell.style.background='var(--yellow)'; }
+    // Safe squares
+    if (SAFE_INDICES.has(found) && found !== START_INDEX.red && found !== START_INDEX.green && found !== START_INDEX.blue && found !== START_INDEX.yellow) {
+      cell.classList.add('safe-star');
+      cell.style.background = '#fffbe0';
+    }
+    return;
+  }
+
+  // Fill unused cells (corners between zones)
+  cell.style.background = '#ccc';
+}
+
+function renderAll() {
+  // Re-apply base styles
+  for (let r = 0; r < 15; r++) {
+    for (let c = 0; c < 15; c++) {
+      applyBaseStyle(boardCells[r][c], r, c);
+    }
+  }
+
+  // Collect pieces per cell
+  const cellPieces = {}; // "r,c" -> [piece, ...]
+
+  COLORS.forEach(color => {
+    state.pieces[color].forEach(piece => {
+      if (piece.pos === 'finished') return;
+      if (piece.pos === 'home') {
+        // Render in home base
+        const idx = piece.id;
+        const [hr, hc] = HOME_BASE[color][idx];
+        const key = `${hr},${hc}`;
+        if (!cellPieces[key]) cellPieces[key] = [];
+        cellPieces[key].push(piece);
+        return;
+      }
+      const cell = getPieceCell(piece);
+      if (!cell) return;
+      const key = `${cell[0]},${cell[1]}`;
+      if (!cellPieces[key]) cellPieces[key] = [];
+      cellPieces[key].push(piece);
+    });
+  });
+
+  // Render pieces on cells
+  Object.entries(cellPieces).forEach(([key, pieces]) => {
+    const [r, c] = key.split(',').map(Number);
+    const cell = boardCells[r][c];
+    const stack = document.createElement('div');
+    stack.className = 'pieces-stack';
+
+    pieces.forEach(piece => {
+      const el = createPieceEl(piece);
+      stack.appendChild(el);
+    });
+
+    cell.appendChild(stack);
+  });
+
+  // Highlight movable pieces
+  if (state.diceRolled && state.movablePieces.length > 0) {
+    state.movablePieces.forEach(piece => {
+      if (piece.pos === 'home') {
+        const [hr, hc] = HOME_BASE[piece.color][piece.id];
+        boardCells[hr][hc].classList.add('highlight');
+        boardCells[hr][hc].classList.add('clickable');
+      } else {
+        const cell = getPieceCell(piece);
+        if (cell) {
+          boardCells[cell[0]][cell[1]].classList.add('highlight');
+          boardCells[cell[0]][cell[1]].classList.add('clickable');
+        }
+      }
+    });
+  }
+
+  // Cell click handlers
+  for (let r = 0; r < 15; r++) {
+    for (let c = 0; c < 15; c++) {
+      boardCells[r][c].onclick = null;
+      if (boardCells[r][c].classList.contains('clickable')) {
+        const row = r, col = c;
+        boardCells[r][c].onclick = () => handleCellClick(row, col);
+        // Also make pieces clickable
+        boardCells[r][c].querySelectorAll('.piece').forEach(el => {
+          el.style.pointerEvents = 'auto';
+        });
+      }
+    }
+  }
+
+  updatePanel();
+  updateDiceArea();
+}
+
+function createPieceEl(piece) {
+  const el = document.createElement('div');
+  el.className = `piece ${piece.color}`;
+  el.dataset.color = piece.color;
+  el.dataset.id = piece.id;
+  el.title = `${piece.color} #${piece.id+1}`;
+
+  const isMovable = state.movablePieces.some(p => p.color === piece.color && p.id === piece.id);
+  if (isMovable) el.classList.add('selectable');
+
+  el.onclick = (e) => {
+    e.stopPropagation();
+    if (isMovable) {
+      doMove(piece);
+    }
+  };
+  return el;
+}
+
+function handleCellClick(r, c) {
+  // Find movable piece on this cell
+  if (!state.diceRolled || state.movablePieces.length === 0) return;
+
+  for (const piece of state.movablePieces) {
+    let cellMatch = false;
+    if (piece.pos === 'home') {
+      const [hr, hc] = HOME_BASE[piece.color][piece.id];
+      if (hr === r && hc === c) cellMatch = true;
+    } else {
+      const cell = getPieceCell(piece);
+      if (cell && cell[0] === r && cell[1] === c) cellMatch = true;
+    }
+    if (cellMatch) {
+      doMove(piece);
+      return;
+    }
+  }
+}
+
+// ============================================================
+// PANEL & UI
+// ============================================================
+function updatePanel() {
+  COLORS.forEach((color, idx) => {
+    const card = document.getElementById(`player-${color}`);
+    card.classList.remove('active', 'won');
+    if (state.winners.includes(color)) {
+      card.classList.add('won');
+    } else if (idx === state.currentPlayer && !state.gameOver) {
+      card.classList.add('active');
+    }
+
+    const statusEl = document.getElementById(`status-${color}`);
+    if (state.winners.includes(color)) {
+      const rank = state.winners.indexOf(color) + 1;
+      statusEl.textContent = `🏆 Finished #${rank}`;
+    } else if (idx === state.currentPlayer && !state.gameOver) {
+      statusEl.textContent = state.diceRolled ? `Choose a piece (rolled ${state.diceValue})` : `Your turn!`;
+    } else {
+      statusEl.textContent = `Waiting...`;
+    }
+
+    const piecesRow = document.getElementById(`pieces-${color}`);
+    piecesRow.innerHTML = '';
+    state.pieces[color].forEach(piece => {
+      const mini = document.createElement('div');
+      mini.className = `mini-piece ${color}`;
+      if (piece.pos === 'home') mini.classList.add('home');
+      else if (piece.pos === 'finished') mini.classList.add('finish');
+      mini.title = `Piece #${piece.id+1}: ${piece.pos === 'home' ? 'home' : piece.pos === 'finished' ? 'finished' : `step ${piece.pos}`}`;
+      piecesRow.appendChild(mini);
+    });
+  });
+}
+
+function updateDiceArea() {
+  const rollBtn = document.getElementById('roll-btn');
+  const turnInfo = document.getElementById('turn-info');
+  const color = COLORS[state.currentPlayer];
+  const colorNames = {red:'Red',green:'Green',blue:'Blue',yellow:'Yellow'};
+
+  if (state.gameOver) {
+    rollBtn.disabled = true;
+    turnInfo.textContent = 'Game Over!';
+    return;
+  }
+
+  if (!state.diceRolled) {
+    rollBtn.disabled = false;
+    turnInfo.innerHTML = `<span style="color:var(--${color}); font-weight:900">${colorNames[color]}'s Turn</span> — Roll!`;
+  } else {
+    rollBtn.disabled = true;
+    turnInfo.innerHTML = `<span style="color:var(--${color})">${colorNames[color]}</span> rolled <b>${state.diceValue}</b> — Pick a piece`;
+    if (state.movablePieces.length === 0) {
+      turnInfo.textContent = 'No valid moves!';
+    }
+  }
+}
+
+function logMsg(msg, color) {
+  const log = document.getElementById('game-log');
+  const entry = document.createElement('div');
+  entry.className = `log-entry log-${color}`;
+  entry.textContent = `► ${msg}`;
+  log.appendChild(entry);
+  log.scrollTop = log.scrollHeight;
+}
+
+// ============================================================
+// EVENTS
+// ============================================================
+document.getElementById('roll-btn').addEventListener('click', rollDice);
+document.getElementById('dice').addEventListener('click', rollDice);
+document.getElementById('restart-btn').addEventListener('click', () => {
+  document.getElementById('win-overlay').classList.remove('show');
+  initGame();
+});
+
+// ============================================================
+// START
+// ============================================================
+initGame();
+</script>
+</body>
+</html>
